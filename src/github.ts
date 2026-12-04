@@ -5,6 +5,7 @@ const BASE = `https://api.github.com/repos/${REPO}`;
 const RAW = `https://raw.githubusercontent.com/${REPO}/main/`;
 const STATE = 'data/state.json';
 export const publicUrl = (path:string) => RAW + path.split('/').map(encodeURIComponent).join('/');
+export const evidenceUrl = (path:string) => `https://github.com/${REPO}/blob/main/${path.split('/').map(encodeURIComponent).join('/')}`;
 const route = (path:string) => `${BASE}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
 const headers = (token:string) => ({Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'});
 export class ApiError extends Error { constructor(public status:number,message:string){super(message);} }
@@ -21,9 +22,20 @@ function validate(input:unknown):Store {
 function bytes64(bytes:Uint8Array){let result='';for(let i=0;i<bytes.length;i+=16384) result+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(result);}
 function decode(value:string){return new TextDecoder().decode(Uint8Array.from(atob(value.replace(/\s/g,'')),c=>c.charCodeAt(0)));}
 export async function readPublic():Promise<Store>{
-  const res=await fetch(`${publicUrl(STATE)}?t=${Date.now()}`,{cache:'no-store'});
-  if(!res.ok)throw new Error('共享进度读取失败，请刷新重试。');
-  return validate(await res.json());
+  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+    const res=await fetch(`${publicUrl(STATE)}?t=${Date.now()}`,{cache:'no-store',signal:controller.signal});
+    if(!res.ok)throw new Error('Raw read unavailable');
+    return validate(await res.json());
+  }catch{
+    const fallback=new AbortController();const deadline=setTimeout(()=>fallback.abort(),8000);
+    try{
+      const res=await fetch(`${route(STATE)}?ref=main`,{cache:'no-store',headers:{Accept:'application/vnd.github+json'},signal:fallback.signal});
+      if(!res.ok)throw new Error('Contents API unavailable');
+      const raw=await res.json();return validate(JSON.parse(decode(raw.content)));
+    }catch{throw new Error('共享进度读取失败，请确认网络可访问 GitHub 后重试。');}
+    finally{clearTimeout(deadline);}
+  }finally{clearTimeout(timeout);}
 }
 async function readAuth(token:string):Promise<{store:Store;sha:string}>{
   const res=await request(`${route(STATE)}?ref=main`,token);

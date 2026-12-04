@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {Activity,ArrowUpRight,CalendarClock,Check,CheckCircle2,ChevronRight,Clock3,Database,FileText,GitBranch,ImagePlus,Images,KeyRound,LayoutDashboard,RefreshCw,ShieldAlert,UploadCloud,X} from 'lucide-react';
 import CountUp from './components/CountUp';
 import { START,END,clock,dateClock,databases,emptyStore,milestones,recordFor,statusLabels,tasks,type Store,type Task,type Status,type RecordEntry,type Evidence } from './plan';
-import { authenticate,readPublic,readAuthorized,saveTask,publicUrl,supportedFile,REPO } from './github';
+import { authenticate,readPublic,readAuthorized,saveTask,publicUrl,evidenceUrl,supportedFile,REPO } from './github';
 import './styles.css';
 
 type Tab='timeline'|'database'|'evidence';
@@ -36,9 +36,10 @@ function LoginDialog({onClose,onConnect}:{onClose:()=>void;onConnect:(token:stri
 }
 
 function EvidenceCard({evidence,title}:{evidence:Evidence;title:string}){
+  const [previewError,setPreviewError]=useState(false);
   const image=evidence.type.startsWith('image/')||/\.(png|jpe?g|webp|gif)$/i.test(evidence.path);
-  return <a className="evidence-card" href={publicUrl(evidence.path)} target="_blank" rel="noreferrer">
-    <div className="evidence-preview">{image?<img src={publicUrl(evidence.path)} alt={evidence.name} loading="lazy"/>:<FileText size={30}/>}</div>
+  return <a className="evidence-card" href={evidenceUrl(evidence.path)} target="_blank" rel="noreferrer">
+    <div className="evidence-preview">{image&&!previewError?<img src={publicUrl(evidence.path)} alt={evidence.name} loading="lazy" onError={()=>setPreviewError(true)}/>:<FileText size={30}/>}</div>
     <div><span className="muted small">{title}</span><strong title={evidence.name}>{evidence.name}</strong><span className="muted small">{fmtSize(evidence.size)} · {dateClock(evidence.uploadedAt)}</span></div><ArrowUpRight size={16}/>
   </a>
 }
@@ -55,7 +56,7 @@ function Editor({task,record,login,token,onClose,onSave}:{task:Task;record:Recor
     <label>执行状态<div className="status-options">{(Object.keys(statusLabels) as Status[]).map(s=><button type="button" className={status===s?'selected':''} key={s} aria-pressed={status===s} onClick={()=>setStatus(s)} disabled={busy}><StatusBadge status={s}/></button>)}</div></label>
     <label>执行人<input required maxLength={60} value={operator} onChange={e=>setOperator(e.target.value)} disabled={busy} placeholder="姓名或 GitHub 账号"/></label>
     <label>执行备注<textarea rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} disabled={busy} placeholder="记录结果、问题或人工确认事项（请勿填写敏感信息）"/></label>
-    {record.evidence.length>0&&<div className="saved-evidence"><span className="muted">已归档 {record.evidence.length} 个证据</span>{record.evidence.map(ev=><a href={publicUrl(ev.path)} key={ev.path} target="_blank" rel="noreferrer"><FileText size={14}/>{ev.name}<ArrowUpRight size={13}/></a>)}</div>}
+    {record.evidence.length>0&&<div className="saved-evidence"><span className="muted">已归档 {record.evidence.length} 个证据</span>{record.evidence.map(ev=><a href={evidenceUrl(ev.path)} key={ev.path} target="_blank" rel="noreferrer"><FileText size={14}/>{ev.name}<ArrowUpRight size={13}/></a>)}</div>}
     <label>完成证据 {status==='done'&&<span className="required">*</span>}<div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)choose(e.dataTransfer.files);}}><UploadCloud size={25}/><strong>选择文件或拖到这里</strong><span>照片、截图、PDF、日志及报告 · 单个 ≤ 8 MB</span><input aria-label="选择完成证据" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.log,.json,.md" onChange={e=>{choose(e.target.files);e.target.value='';}} disabled={busy}/></div></label>
     {files.length>0&&<div className="file-list">{files.map((f,i)=><div key={`${f.name}-${i}`}><FileText size={16}/><span>{f.name}</span><small>{fmtSize(f.size)}</small><button type="button" className="icon-btn" aria-label={`移除 ${f.name}`} onClick={()=>setFiles(prev=>prev.filter((_,n)=>i!==n))} disabled={busy}><X size={15}/></button></div>)}</div>}
     <div className="privacy-note"><ShieldAlert size={17}/><div><strong>公开仓库警告</strong><p>备注及附件将公开存储。不得上传密码、令牌、客户数据、未脱敏截图或内部网络信息。</p></div></div>
@@ -69,7 +70,7 @@ function App(){
   const [store,setStore]=useState<Store>(emptyStore),[now,setNow]=useState(Date.now()),[tab,setTab]=useState<Tab>('timeline'),[filter,setFilter]=useState<'all'|Status>('all'),[search,setSearch]=useState(''),[token,setToken]=useState(''),[login,setLogin]=useState(''),[loginOpen,setLoginOpen]=useState(false),[activeTask,setActiveTask]=useState<Task|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[lastSync,setLastSync]=useState(''),[toast,setToast]=useState('');
   const saving=useRef(false),latestSave=useRef(0),authRef=useRef('');
   const refresh=async()=>{const began=Date.now();setLoading(true);try{const next=authRef.current?await readAuthorized(authRef.current):await readPublic();if(!saving.current&&began>=latestSave.current)setStore(next);setLastSync(new Date().toISOString());setError('');}catch(e){setError(errText(e));}finally{setLoading(false);}};
-  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!saving.current)void refresh();},45000);const ticker=setInterval(()=>setNow(Date.now()),1000);return()=>{clearInterval(timer);clearInterval(ticker);};},[]);
+  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!saving.current)void refresh();},75000);const ticker=setInterval(()=>setNow(Date.now()),1000);return()=>{clearInterval(timer);clearInterval(ticker);};},[]);
   useEffect(()=>{if(!toast)return;const id=setTimeout(()=>setToast(''),4000);return()=>clearTimeout(id);},[toast]);
   const doneMilestones=milestones.filter(t=>recordFor(store,t.id).status==='done').length;
   const doneDB=databases.filter(t=>recordFor(store,t.id).status==='done').length;
