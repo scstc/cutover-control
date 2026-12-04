@@ -16,7 +16,11 @@ export const milestones: Task[] = [
   milestone('switch','执行域名跳转','记录切换时点及访问验证。',d5('11:00'),d5('11:00'),'切换'),
   milestone('regression','任务验证 · 信创全回归','执行任务及关键业务回归，整理最终验收记录。',d5('11:00'),d5('15:00'),'切换'),
 ];
-export const databases: Task[] = ['am_imc','am_sso','irms','jda','jt2_workflow','jtzxresearch','pas','peas','sdic_pro','udsapi','udsapi2','workflow_new','report_center'].map((title,index)=>({id:`db-${title}`,title,description:'完成全量同步和单库核对后，点击确认完成。',start:d4('22:00'),end:d5('09:30'),group:index===12?'源实例 B':'源实例 A',kind:'database'}));
-export const tasks = [...milestones,...databases];
+export type DatabasePlan={name:string;group:string;migration:Task;verification:Task;command:string};
+export const databases: DatabasePlan[] = ['am_imc','am_sso','irms','jda','jt2_workflow','jtzxresearch','pas','peas','sdic_pro','udsapi','udsapi2','workflow_new','report_center'].map((name,index)=>{
+  const group=index===12?'源实例 B':'源实例 A';
+  return {name,group,migration:{id:`db-migrate-${name}`,title:`${name} 迁移验收`,description:'确认源库全量同步完成。',start:d4('22:00'),end:d5('08:00'),group,kind:'database'},verification:{id:`db-${name}`,title:`${name} 数据一致性验收`,description:'执行核对脚本，确认结构及精确行数一致。',start:d5('08:30'),end:d5('09:30'),group,kind:'database'},command:`python3 db_check.py check --database ${name} --out-dir result-${name}`};
+});
+export const tasks = [...milestones,...databases.flatMap(db=>[db.migration,db.verification])];
 export const clock = (value: string | number) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
 export const dateClock = (value:string) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));

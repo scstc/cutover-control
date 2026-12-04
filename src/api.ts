@@ -8,4 +8,4 @@ async function call<T>(path:string,token?:string,body?:object):Promise<T>{
 }
 export const login=(password:string,operator:string)=>call<{token:string;operator:string;state:Store}>('/login',undefined,{password,operator});
 export const readState=(token:string)=>call<Store>('/state',token);
-export const confirmTask=(token:string,id:string)=>call<Store>('/confirm',token,{id});
+export const confirmTask=(token:string,id:string,scriptConfirmed=false)=>call<Store>('/confirm',token,{id,scriptConfirmed});
