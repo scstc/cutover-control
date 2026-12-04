@@ -7,5 +7,21 @@
     <meta name="description" content="迁移实施时间轴与共享进度核对。" />
     <title>信创迁移作战台 · Cutover Control</title>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body style="margin:0;background:#101720;color:#edf2f8;font-family:Arial,'Microsoft YaHei',sans-serif">
+    <div id="root">
+      <div id="startup-message" style="max-width:440px;margin:18vh auto 0;padding:28px;box-sizing:border-box;border:1px solid #34485b;background:#151f2c;border-radius:14px">
+        <h1 style="font-size:25px;margin:0 0 14px">信创迁移作战台</h1>
+        <p id="startup-detail" style="color:#a8b9ca;line-height:1.7">正在加载登录界面，请稍候…</p>
+        <button id="startup-retry" style="padding:10px 16px;border:0;border-radius:7px;background:#78c9bb;color:#102423;font-weight:bold;cursor:pointer;display:none" onclick="location.replace(location.pathname+'?refresh='+Date.now())">重新加载</button>
+        <noscript>浏览器未启用 JavaScript，请使用支持 JavaScript 的 Chrome 或 Edge。</noscript>
+      </div>
+    </div>
+    <script>
+      (function(){
+        function explain(){var detail=document.getElementById('startup-detail'),retry=document.getElementById('startup-retry');if(detail){detail.textContent='页面加载失败或浏览器版本不兼容。请尝试重新加载，或使用新版 Chrome / Edge。';if(retry)retry.style.display='inline-block';}}
+        window.addEventListener('error',explain,true);setTimeout(explain,12000);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
